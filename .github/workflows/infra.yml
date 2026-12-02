@@ -1,0 +1,45 @@
+name: Infrastructure checks
+
+on:
+  pull_request:
+    paths:
+      - 'cloudformation/**'
+      - '**/*.sh'
+      - '.github/workflows/infra.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'cloudformation/**'
+      - '**/*.sh'
+      - '.github/workflows/infra.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # Cancel superseded PR runs; let every push to main finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          version: '0.13.12'
+          python-version: '3.12'
+          enable-cache: true
+          cache-dependency-glob: cloudformation/checks/uv.lock
+
+      # shellcheck comes preinstalled on the Ubuntu runner. No AWS credentials are used.
+      - name: Check templates, manifest and scripts
+        run: |
+          shellcheck --version
+          uv run --project cloudformation/checks --locked python cloudformation/checks/check_infra.py
