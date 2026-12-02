@@ -157,9 +157,14 @@ Not covered: `chat_service.process_user_message_stream`, which moves to 3c, and 
 
 Not covered yet: the tool handlers tied to specific MCP servers (WAFR result compression, pricing calculator links, CloudFormation, WAFR report content). They're planned with the MCP servers in phase 4.
 
-**3d: routes, including the chat message flow**
-- `chat_service.process_user_message_stream` through `POST /api/chats/<id>/messages`, with the Bedrock fake. This covers owner and supporting-SA paths, SA copy creation, files saved as documents, and the user and assistant messages stored.
-- Request validation, status codes and response shapes for every blueprint.
+**3d: routes, including the chat message flow (done)**
+- **The message flow:** `POST /api/chats/<id>/messages` runs `chat_service.process_user_message_stream` against the Bedrock fake. Tests cover the text round trip, variables saved from the reply, tool use shown compactly, uploaded files stored and sent to Bedrock, POC funding files kept out of Bedrock, and an SA working in a review copy.
+- **Chats:** create (including camelCase input and option objects), list with pagination and stage filters, the SA review queue, recent chats, single-chat read, stage, rename, delete, the new-message poll, feedback and SA feedback, and the approval ZIP download.
+- **Documents and files:** listing, download rules for approved, unapproved and uploaded documents, approval, CloudFront and S3 signed URLs (including version IDs, SA copy keys and `..` paths), diagram code, and the file classification config.
+- **SA review, WAFR and Nova Act:** request, cancel, start, preview, actions, merge and dismiss; WAFR enhanced content and its access check; Nova Act job start and status.
+- Request validation and status codes on each of these endpoints.
+
+Not covered: `sow_routes` and `admin_routes` (out of scope, see phase 2).
 
 ### Phase 4: MCP servers
 - Logic tests per server:
