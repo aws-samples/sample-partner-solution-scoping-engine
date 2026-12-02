@@ -4,11 +4,15 @@ on:
   pull_request:
     paths:
       - 'frontend/**'
+      # The frontend tests use the file classification rules from this template.
+      - 'backend/config/config-template.json'
       - '.github/workflows/frontend.yml'
   push:
     branches: [main]
     paths:
       - 'frontend/**'
+      # The frontend tests use the file classification rules from this template.
+      - 'backend/config/config-template.json'
       - '.github/workflows/frontend.yml'
   workflow_dispatch:
 
@@ -39,6 +43,15 @@ jobs:
       # package-lock.json is not committed yet, so this cannot use `npm ci`.
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+
+      # TEMPORARY: publish the lockfile generated on Linux so it can be committed.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: frontend-package-lock
+          path: frontend/package-lock.json
+
+      - name: Test
+        run: npm test
 
       - name: Build
         run: npm run build
