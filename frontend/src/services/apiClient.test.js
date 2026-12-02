@@ -1,4 +1,5 @@
 import { http, HttpResponse } from 'msw';
+import { File as NodeFile } from 'node:buffer';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, CSRF_TOKEN, record, server } from '../test/server';
 import apiClient from './apiClient';
@@ -58,18 +59,20 @@ describe('apiClient requests', () => {
 
   it('upload sends multipart form data with the CSRF token', async () => {
     const calls = record();
-    server.use(http.post(api('/chats/c1/upload'), calls.handler(async ({ request }) => {
-      const form = await request.formData();
-      return HttpResponse.json({ option: form.get('option'), content: await form.get('file').text() });
-    })));
-    const form = new FormData();
-    form.append('file', new File(['hello'], 'notes.txt', { type: 'text/plain' }));
+    server.use(http.post(api('/chats/c1/upload'), calls.handler(() => HttpResponse.json({ success: true }))));
+    // jsdom replaces FormData and File with versions Node's fetch can't send. Use Node's own,
+    // which behave like the browser's native classes.
+    const NodeFormData = (await new Response(new URLSearchParams('a=1')).formData()).constructor;
+    const form = new NodeFormData();
+    form.append('file', new NodeFile(['hello'], 'notes.txt', { type: 'text/plain' }));
     form.append('option', 'read');
 
-    // jsdom's File loses its name when Node serializes the form, so the test checks the content.
-    expect(await apiClient.upload('/chats/c1/upload', form)).toEqual({ option: 'read', content: 'hello' });
+    expect(await apiClient.upload('/chats/c1/upload', form)).toEqual({ success: true });
 
+    // Parsing multipart bodies under jsdom fails on recent Node versions, so check the raw body.
     const [request] = calls.requests;
+    expect(request.body).toMatch(/name="file"; filename="notes.txt"\r\nContent-Type: text\/plain\r\n\r\nhello\r\n/);
+    expect(request.body).toMatch(/name="option"\r\n\r\nread\r\n/);
     expect(request.headers.get('x-csrftoken')).toBe(CSRF_TOKEN);
     expect(request.headers.get('content-type')).toMatch(/^multipart\/form-data; boundary=/);
   });

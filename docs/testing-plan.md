@@ -26,7 +26,16 @@ uv run pytest
 # Check that an MCP server still exposes the tools the backend calls
 cd mcp_servers/src/<server>
 uv run python ../../scripts/check_tool_contract.py <server>
+
+# Frontend
+cd frontend
+npm ci
+npm test                           # all tests, once
+npm run test:watch                 # rerun on change
+npm run coverage                   # with coverage
 ```
+
+`frontend/package-lock.json` is committed. If you change dependencies, regenerate it on Linux (for example in a container) so it keeps the native packages Vite and Sass need on every platform.
 
 ## Backend test fixtures
 
@@ -43,6 +52,18 @@ uv run python ../../scripts/check_tool_contract.py <server>
 | `csrf_app` | The same app with CSRF enforced. |
 | `as_user` | `as_user(email, groups)` returns the ALB `x-amzn-oidc-data` header for that user. |
 
+## Frontend test setup
+
+Frontend tests use [Vitest](https://vitest.dev/) with jsdom, [React Testing Library](https://testing-library.com/docs/react-testing-library/intro/) and [MSW](https://mswjs.io/). They sit next to the code as `*.test.js(x)`. Shared helpers are in `frontend/src/test/`:
+
+| File | Purpose |
+|------|---------|
+| `setup.js` | Starts the MSW server. A request without a handler fails the test. Resets handlers and the cached CSRF token after each test. |
+| `server.js` | The MSW server, `api(path)` (matches both the `apiClient` base URL and relative `/api` calls), and `record()` to capture requests. |
+| `classification.js` | Serves the file classification config from `backend/config/config-template.json`, the same way `file_routes.py` does. |
+
+Cloudscape components with portals, such as `Select`, are driven with `@cloudscape-design/components/test-utils/dom`.
+
 ## CI
 
 All workflows live in `.github/workflows/`. They run on PRs and pushes to `main` when their paths change, use read-only permissions, and pin actions by commit SHA. A new push to a PR cancels that PR's older run; runs on `main` always finish.
@@ -51,7 +72,7 @@ All workflows live in `.github/workflows/`. They run on PRs and pushes to `main`
 |----------|--------------|
 | `backend.yml` | `uv sync --locked`, then pytest with a coverage report |
 | `mcp-servers.yml` | `uv sync --locked`, the tool-contract check, and pytest when a `tests/` folder exists. Runs only for servers whose files changed; changes to shared files (`mcp_servers/scripts/`, `tool_contract.json`, `backend/config/`, the workflow itself) or a manual run test all 9 servers. |
-| `frontend.yml` | `npm install` and `npm run build`. Lint runs but doesn't block yet. |
+| `frontend.yml` | `npm ci`, the Vitest suite, and `npm run build`. Also runs when `backend/config/config-template.json` changes, because the tests use its classification rules. Lint runs but doesn't block yet. |
 
 Because `uv sync --locked` runs against each lockfile, dependency bumps such as Dependabot PRs now get an install check, an import check and a tool-registration check.
 
@@ -166,7 +187,7 @@ Not covered yet: the tool handlers tied to specific MCP servers (WAFR result com
 
 Not covered: `sow_routes` and `admin_routes` (out of scope, see phase 2).
 
-### Phase 4: MCP servers
+### Phase 4: MCP servers (deferred)
 - Logic tests per server:
   - SOW cost and model totals, and template rendering.
   - Funding eligibility and ISV/SPI detection.
@@ -178,11 +199,21 @@ Not covered: `sow_routes` and `admin_routes` (out of scope, see phase 2).
 - Document generation (SOW and WAFR DOCX/PDF), with structural checks on headings and tables and odd-HTML inputs.
 - `MCPClient` and `MCPServerManager` against one or two real servers over stdio: connecting, tool mapping, cleanup timers, and crash recovery.
 
-### Phase 5: Frontend
-- Vitest, React Testing Library and MSW.
-- **Services:** `apiClient` (errors and the CSRF header), `fileService` classification rules, `csrf.js`, and `dateUtils`.
-- **Components:** `ProtectedRoute`, `FileClassificationModal`, `IsolatedChatInput`, `ConversationStage`, `SANotification`, and the approval flow.
-- Prerequisite: commit a `package-lock.json` generated on Linux.
+### Phase 5: Frontend (done)
+- Vitest, React Testing Library and MSW, and a `package-lock.json` generated on Linux. CI uses `npm ci`.
+- **Services:**
+  - `apiClient`: the CSRF header on state-changing requests, uploads, response parsing, errors, the CSRF refresh and retry, the 401 retry, and the sign-in redirect.
+  - `csrf.js` caching and `dateUtils`.
+  - File classification: config caching and errors, rule matching by priority keyword, keyword and extension, when to ask the user, required-type validation, select options, extension checks, and signed-URL requests.
+- **Components:**
+  - `ProtectedRoute`: the spinner, the page for signed-in users, and the sign-in redirect.
+  - `IsolatedChatInput`: sending with the button and Enter, Shift+Enter, blank input, attached files, locked states, placeholders.
+  - `FileClassificationModal`: file list, POC requirements, missing required types, choosing a type, the summary.
+  - `SANotification`: which statuses show, accept, dismiss, failures.
+  - `ConversationStage`: stage and review labels and buttons for every review status, request and cancel with comments, polling, and the SA actions in a review copy, including the documents sent for approval and the customer cancelling.
+  - `Approvals`: ordering, ZIP download, and the details dialog.
+
+Not covered yet: the large pages (`ChatPage`, `HomePage`, `AllChatsPage`, the review pages) and `ChatToolbar`, `Documents` and `DocumentPreviewModal`. Overall frontend line coverage is about 20%. Phase 7 covers the main journeys end to end.
 
 ### Phase 6: Infrastructure
 - `cfn-lint` and `checkov` (or `cfn-guard`) on `cloudformation/*.yaml`.
