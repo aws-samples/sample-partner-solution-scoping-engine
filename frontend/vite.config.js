@@ -56,6 +56,21 @@ export default defineConfig({
       }
     }
   },
+  test: {
+    environment: 'jsdom',
+    // Same origin as the dev server, so relative '/api/...' calls resolve the way they do in the browser.
+    environmentOptions: { jsdom: { url: 'http://localhost:7001/' } },
+    setupFiles: ['./src/test/setup.js'],
+    include: ['src/**/*.test.{js,jsx}'],
+    restoreMocks: true,
+    unstubGlobals: true,
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{js,jsx}'],
+      exclude: ['src/test/**', 'src/**/*.test.{js,jsx}', 'src/main.jsx'],
+      reporter: ['text-summary', 'text']
+    }
+  },
   base: '/',  // This ensures assets are loaded from the root path
   define: {
     // -- CORS SETTING -- Uncomment the below line for local development, comment out for production
