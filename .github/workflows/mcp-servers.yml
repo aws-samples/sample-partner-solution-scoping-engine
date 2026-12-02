@@ -4,15 +4,13 @@ on:
   pull_request:
     paths:
       - 'mcp_servers/**'
-      - 'backend/config/mcp.json'
-      - 'backend/config/app_config.py'
+      - 'backend/config/**'
       - '.github/workflows/mcp-servers.yml'
   push:
     branches: [main]
     paths:
       - 'mcp_servers/**'
-      - 'backend/config/mcp.json'
-      - 'backend/config/app_config.py'
+      - 'backend/config/**'
       - '.github/workflows/mcp-servers.yml'
   workflow_dispatch:
 
@@ -21,26 +19,65 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Cancel superseded PR runs; let every push to main finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Test only the servers whose files changed. Changes to shared files
+  # (the contract script, tool_contract.json, backend/config/, this workflow)
+  # or a manual run test every server.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      servers: ${{ steps.pick.outputs.servers }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Pick servers to test
+        id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          all=$(ls -d mcp_servers/src/*/ | xargs -n1 basename)
+
+          if [ "$EVENT" = "pull_request" ]; then
+            base="$PR_BASE"
+          else
+            base="$PUSH_BEFORE"
+          fi
+
+          if [ "$EVENT" = "workflow_dispatch" ] || [ -z "$base" ] \
+             || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            selected="$all"
+          else
+            changed=$(git diff --name-only "$base" HEAD)
+            if echo "$changed" | grep -qE '^(mcp_servers/scripts/|mcp_servers/tool_contract\.json|backend/config/|\.github/workflows/mcp-servers\.yml)'; then
+              selected="$all"
+            else
+              selected=$(echo "$changed" | sed -nE 's#^mcp_servers/src/([^/]+)/.*#\1#p' | sort -u | grep -Fxf <(echo "$all") || true)
+            fi
+          fi
+
+          json=$(printf '%s\n' $selected | jq -R . | jq -sc 'map(select(length > 0))')
+          echo "Testing: $json"
+          echo "servers=$json" >> "$GITHUB_OUTPUT"
+
   server:
     name: ${{ matrix.server }}
+    needs: changes
+    if: needs.changes.outputs.servers != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        server:
-          - apn-funding-wizard-mcp-server
-          - aws-cloudformation-generation-mcp-server
-          - aws-diagram-mcp-server
-          - aws-service-validation-mcp-server
-          - aws-well-architected-framework-mcp-server
-          - cost-analysis-mcp-server
-          - funding-reviewer-mcp-server
-          - pricing-calculator-mcp-server
-          - sow-generator-mcp-server
+        server: ${{ fromJSON(needs.changes.outputs.servers) }}
     defaults:
       run:
         working-directory: mcp_servers/src/${{ matrix.server }}
@@ -55,7 +92,7 @@ jobs:
 
       - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
-          version: '0.9.30'
+          version: '0.13.12'
           python-version: '3.12'
           enable-cache: true
           cache-dependency-glob: mcp_servers/src/${{ matrix.server }}/uv.lock
