@@ -4,7 +4,7 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
 
 export default [
-  { ignores: ['dist'] },
+  { ignores: ['dist', 'test-results', 'playwright-report'] },
   {
     files: ['**/*.{js,jsx}'],
     languageOptions: {
@@ -29,5 +29,12 @@ export default [
         { allowConstantExport: true },
       ],
     },
+  },
+  {
+    // Playwright tests and config run in Node.
+    files: ['e2e/**/*.js', 'playwright.config.js'],
+    languageOptions: { globals: globals.node },
+    // Playwright fixtures call use(), which is not a React hook.
+    rules: { 'react-hooks/rules-of-hooks': 'off' },
   },
 ]
