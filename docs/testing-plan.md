@@ -35,6 +35,11 @@ npm run test:watch                 # rerun on change
 npm run coverage                   # with coverage
 ```
 
+```bash
+# CloudFormation templates, deploy manifest and shell scripts (needs shellcheck installed)
+uv run --project cloudformation/checks --locked python cloudformation/checks/check_infra.py
+```
+
 `frontend/package-lock.json` is committed. If you change dependencies, regenerate it on Linux (for example in a container) so it keeps the native packages Vite and Sass need on every platform.
 
 ## Backend test fixtures
@@ -72,6 +77,7 @@ All workflows live in `.github/workflows/`. They run on PRs and pushes to `main`
 |----------|--------------|
 | `backend.yml` | `uv sync --locked`, then pytest with a coverage report |
 | `mcp-servers.yml` | `uv sync --locked`, the tool-contract check, and pytest when a `tests/` folder exists. Runs only for servers whose files changed; changes to shared files (`mcp_servers/scripts/`, `tool_contract.json`, `backend/config/`, the workflow itself) or a manual run test all 9 servers. |
+| `infra.yml` | `cloudformation/checks/check_infra.py`: the manifest, parameter and export checks, cfn-lint, and shellcheck. Runs when `cloudformation/` or any `.sh` file changes. |
 | `frontend.yml` | `npm ci`, the Vitest suite, and `npm run build`. Also runs when `backend/config/config-template.json` changes, because the tests use its classification rules. Lint runs but doesn't block yet. |
 
 Because `uv sync --locked` runs against each lockfile, dependency bumps such as Dependabot PRs now get an install check, an import check and a tool-registration check.
@@ -215,10 +221,17 @@ Not covered: `sow_routes` and `admin_routes` (out of scope, see phase 2).
 
 Not covered yet: the large pages (`ChatPage`, `HomePage`, `AllChatsPage`, the review pages) and `ChatToolbar`, `Documents` and `DocumentPreviewModal`. Overall frontend line coverage is about 20%. Phase 7 covers the main journeys end to end.
 
-### Phase 6: Infrastructure
-- `cfn-lint` and `checkov` (or `cfn-guard`) on `cloudformation/*.yaml`.
-- `shellcheck` on the deploy scripts.
-- A consistency check between `deploy-manifest.json`, `parameters.json` and the template parameters.
+### Phase 6: Infrastructure (done)
+`cloudformation/checks/check_infra.py` runs offline, in CI and locally:
+- **Manifest and parameters,** the way `deploy-sera.sh` uses them:
+  - every template in `deploy-manifest.json` exists;
+  - the manifest passes only parameters the template declares, and every parameter without a default;
+  - each value in `parameters.json` exists or has a template default, and matches `AllowedValues`, `AllowedPattern` and length limits. `Export:` values and the generated CloudFront keys are skipped.
+- **Cross-stack references:** every `Fn::ImportValue` names an export from an earlier stack in the deployment order, and no export name is used twice.
+- **cfn-lint** on every template in the manifest. Errors fail the check; warnings are printed. Per-template rule skips are listed in `CFN_LINT_IGNORES` with the reason.
+- **shellcheck** at error severity on every tracked `.sh` file and on the EC2 UserData scripts, with CloudFormation substitutions filled in.
+
+The script prints notes for templates that aren't in the manifest (`10-cognito.yaml`, `11-load-balancer.yaml`) and for `parameters.json` keys no stack uses.
 
 ### Phase 7: End-to-end and live
 - Playwright journeys against a local stack with a fake LLM: sign in, chat and stream a reply, upload and classify a file, request and approve an SA review, and download a document.
