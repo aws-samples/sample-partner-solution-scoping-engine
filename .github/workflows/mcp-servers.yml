@@ -1,0 +1,75 @@
+name: MCP server tests
+
+on:
+  pull_request:
+    paths:
+      - 'mcp_servers/**'
+      - 'backend/config/mcp.json'
+      - 'backend/config/app_config.py'
+      - '.github/workflows/mcp-servers.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'mcp_servers/**'
+      - 'backend/config/mcp.json'
+      - 'backend/config/app_config.py'
+      - '.github/workflows/mcp-servers.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  server:
+    name: ${{ matrix.server }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        server:
+          - apn-funding-wizard-mcp-server
+          - aws-cloudformation-generation-mcp-server
+          - aws-diagram-mcp-server
+          - aws-service-validation-mcp-server
+          - aws-well-architected-framework-mcp-server
+          - cost-analysis-mcp-server
+          - funding-reviewer-mcp-server
+          - pricing-calculator-mcp-server
+          - sow-generator-mcp-server
+    defaults:
+      run:
+        working-directory: mcp_servers/src/${{ matrix.server }}
+    env:
+      AWS_ACCESS_KEY_ID: testing
+      AWS_SECRET_ACCESS_KEY: testing
+      AWS_DEFAULT_REGION: us-east-1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          version: '0.9.30'
+          python-version: '3.12'
+          enable-cache: true
+          cache-dependency-glob: mcp_servers/src/${{ matrix.server }}/uv.lock
+
+      - name: Install dependencies
+        run: uv sync --locked --all-groups --all-extras
+
+      - name: Check tool contract
+        run: uv run python ../../scripts/check_tool_contract.py ${{ matrix.server }}
+
+      - name: Run tests
+        run: |
+          if [ -d tests ]; then
+            uv run pytest -m "not live" -p no:cacheprovider
+          else
+            echo "::notice::${{ matrix.server }} has no tests yet"
+          fi

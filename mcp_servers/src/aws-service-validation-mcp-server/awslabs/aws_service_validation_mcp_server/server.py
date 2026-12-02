@@ -64,11 +64,14 @@ CRITICAL: BEFORE RECOMMENDING A SOLUTION TO A USER, OR DISCUSSING ANY SINGLE SER
 """
 
 def load_service_validations():
-    """Load service validation rules from backend configuration."""
+    """Load service validation rules from backend configuration.
+
+    The rules live in backend/config/aws_service_validations.json, which does
+    not depend on config.json, so they load even when config.json is absent.
+    """
     try:
         logger.info("***SERVICE-VALIDATION-SERVER-USE*** Loading service validations from backend config")
         from config.app_config import CustomerConfig
-        CustomerConfig.load_config()
         validations = CustomerConfig.get_aws_service_validations()
         logger.info(f"***SERVICE-VALIDATION-SERVER-USE*** Loaded validations: {validations}")
         return validations
@@ -108,14 +111,26 @@ class ServiceValidationResult(BaseModel):
     action_required: Optional[str] = Field(description="Required action for deprecated/invalid services")
     alternatives: Optional[List[str]] = Field(description="Alternative services if deprecated")
 
-def validate_service_boto3(service_name: str) -> bool:
-    """Check if service exists in boto3."""
+def get_region() -> str:
+    """Region from backend config.json, falling back to the AWS environment.
+
+    The region only selects the endpoint for the boto3 client; service name
+    validation does not depend on it.
+    """
     try:
         # Import here to avoid circular imports
         from config.app_config import CustomerConfig
         CustomerConfig.load_config()
-        region = CustomerConfig.get_aws_region()
-        boto3.client(service_name, region_name=region)
+        return CustomerConfig.get_aws_region()
+    except Exception as e:
+        region = os.environ.get('AWS_REGION') or os.environ.get('AWS_DEFAULT_REGION') or 'us-east-1'
+        logger.warning(f"***SERVICE-VALIDATION-SERVER-USE*** Could not read region from backend config ({e}); using {region}")
+        return region
+
+def validate_service_boto3(service_name: str) -> bool:
+    """Check if service exists in boto3."""
+    try:
+        boto3.client(service_name, region_name=get_region())
         return True
     except UnknownServiceError:
         return False
