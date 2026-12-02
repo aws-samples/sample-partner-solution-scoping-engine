@@ -124,8 +124,20 @@ Split into four PRs.
 
 Not covered: `chat_context.py`, which nothing calls.
 
-**3b: services (next)**
-- `document_processor` (the rest), `message_processor` enhancers, `tool_registry`, `chat_service` (deduplication and variable extraction), `token_usage_logger`, `audit_service` and `notification_service`.
+**3b: services (done)**
+- **`document_processor`:**
+  - Bedrock content blocks for every supported type, filename cleanup, citations only when enabled, and notes for oversized or unsupported files.
+  - S3 presigned URLs: always for the configured bucket, with the configured expiry.
+  - CloudFront signed URLs, with the signature checked against a test RSA key pair.
+  - Local uploads, including the delete-after-upload setting.
+- **Message enhancers** for each persona: file links, inline images, the POC funding document list and the WAFR auto-fetch hint. The tool registry.
+- **`chat_service` helpers:** response deduplication, classification mapping, system messages, extracting variables and diagram code from responses, and chat listing, including hiding finished SA copies.
+- **Token usage logging** (S3 partition layout), **audit logging**, **notification emails** (recipients, subjects and links).
+- **`db_service`:** CRUD, query order, scan pagination, coach config and the chat-to-user lookup.
+- **`FileContentReader`.**
+- **The ElastiCache IAM token,** compared field by field with botocore's `SigV4QueryAuth`.
+
+Not covered: `chat_service.process_user_message_stream`, which moves to 3c, and two functions nothing calls: `chat_service.send_message` and `update_chat_with_bot_id`.
 
 **3c: `bedrock_service`**
 - The helper functions first: truncation, token tracking, tool validation, citations and the WAFR fabrication check.
