@@ -323,16 +323,13 @@ const MessageFiles = React.memo(({ files, chatId }) => {
   // Add debug logging to track re-renders
   console.log(`🔄 MessageFiles component rendered for chatId: ${chatId}, files count: ${files?.length || 0}`);
 
-  // Add error handling for invalid props
-  if (!files || files.length === 0) return null;
-  if (!chatId) {
-    console.error('MessageFiles - No chatId provided');
-    return null;
-  }
+  // All hooks below run on every render, before the early returns further down.
+  // React requires the same hooks in the same order each render; returning
+  // before a hook crashes the component when its props change.
 
   // Memoize file processing to prevent unnecessary re-computation
   const validFiles = useMemo(() => {
-    return files.filter(file => {
+    return (files || []).filter(file => {
       const isValid = file && (file.s3_key || file.s3_url || file.name);
       if (!isValid) {
         console.warn('MessageFiles - Invalid file object:', file);
@@ -340,11 +337,6 @@ const MessageFiles = React.memo(({ files, chatId }) => {
       return isValid;
     });
   }, [files]);
-
-  if (validFiles.length === 0) {
-    console.warn('MessageFiles - No valid files found');
-    return null;
-  }
 
   // Helper function to check if file is an image
   const isImageFile = useCallback((file) => {
@@ -371,6 +363,17 @@ const MessageFiles = React.memo(({ files, chatId }) => {
       otherFiles: other
     };
   }, [validFiles, isImageFile, isUploadedImage]);
+
+  // Add error handling for invalid props
+  if (!files || files.length === 0) return null;
+  if (!chatId) {
+    console.error('MessageFiles - No chatId provided');
+    return null;
+  }
+  if (validFiles.length === 0) {
+    console.warn('MessageFiles - No valid files found');
+    return null;
+  }
 
   const handleFileDownload = async (s3Key, versionId = null) => {
     try {

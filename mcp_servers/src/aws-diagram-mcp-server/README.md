@@ -84,36 +84,19 @@ with Diagram("Serverless Application", show=False):
 
 ### Testing
 
-The project includes a comprehensive test suite to ensure the functionality of the MCP server. The tests are organized by module and cover all aspects of the server's functionality.
-
-To run the tests, use the provided script:
+This server doesn't have a test suite yet. Tests are planned in phase 4 of the [testing plan](../../../docs/testing-plan.md). Until then, CI checks that the server installs from `uv.lock` and still registers the tools the backend calls:
 
 ```bash
-./run_tests.sh
+uv sync --all-groups
+uv run python ../../scripts/check_tool_contract.py aws-diagram-mcp-server
 ```
-
-This script will automatically install pytest and its dependencies if they're not already installed.
-
-Or run pytest directly (if you have pytest installed):
-
-```bash
-pytest -xvs tests/
-```
-
-To run with coverage:
-
-```bash
-pytest --cov=awslabs.aws_diagram_mcp_server --cov-report=term-missing tests/
-```
-
-For more information about the tests, see the [tests README](tests/README.md).
 
 ### Development Dependencies
 
 To set up the development environment, install the development dependencies:
 
 ```bash
-uv pip install -e ".[dev]"
+uv sync --all-groups
 ```
 
-This will install the required dependencies for development, including pytest, pytest-asyncio, and pytest-cov.
+This installs the `dev` dependency group, including pytest, pytest-asyncio, and pytest-cov.
