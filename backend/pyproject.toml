@@ -19,10 +19,6 @@ dependencies = [
     "boto3>=1.40.25",
     "watchtower>=3.0.0",
     "gunicorn>=23.0.0",
-    "pytest>=8.0.0",
-    "pytest-cov>=5.0.0",
-    "black>=26.3.1",
-    "flake8>=7.0.0",
     "Flask-SQLAlchemy>=3.1.0",
     "PyMySQL>=1.1.0",
     "redis>=5.0.0",
@@ -37,3 +33,38 @@ dependencies = [
     "pyjwt>=2.13.0",
     "aiohttp>=3.14.3",
 ]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-cov>=5.0.0",
+    "pytest-mock>=3.14.0",
+    "moto[dynamodb,s3]>=5.0.0",
+    "fakeredis>=2.26.0",
+    "black>=26.3.1",
+    "flake8>=7.0.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Production runs with both the repo root and backend/ on sys.path
+# (systemd sets PYTHONPATH=backend, app.py adds the repo root), and the code
+# imports modules both ways. Mirror that here.
+pythonpath = ["..", "."]
+addopts = "--strict-markers"
+markers = [
+    "live: calls real AWS services; never runs in CI (deselect with -m 'not live')",
+]
+filterwarnings = [
+    "ignore::DeprecationWarning:botocore.*",
+    # Flask-Session warns about SESSION_USE_SIGNER on every app start.
+    "ignore:The 'use_signer' option is deprecated:DeprecationWarning",
+]
+
+[tool.coverage.run]
+source = ["."]
+omit = ["tests/*", "scripts/*", "gunicorn.conf.py", "wsgi.py", "__main__.py", "main.py"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
