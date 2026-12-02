@@ -45,12 +45,12 @@ uv run python ../../scripts/check_tool_contract.py <server>
 
 ## CI
 
-All workflows live in `.github/workflows/`. They run on PRs and pushes to `main` when their paths change, use read-only permissions, and pin actions by commit SHA.
+All workflows live in `.github/workflows/`. They run on PRs and pushes to `main` when their paths change, use read-only permissions, and pin actions by commit SHA. A new push to a PR cancels that PR's older run; runs on `main` always finish.
 
 | Workflow | What it runs |
 |----------|--------------|
 | `backend.yml` | `uv sync --locked`, then pytest with a coverage report |
-| `mcp-servers.yml` | A matrix over all 9 servers: `uv sync --locked`, the tool-contract check, and pytest when a `tests/` folder exists |
+| `mcp-servers.yml` | `uv sync --locked`, the tool-contract check, and pytest when a `tests/` folder exists. Runs only for servers whose files changed; changes to shared files (`mcp_servers/scripts/`, `tool_contract.json`, `backend/config/`, the workflow itself) or a manual run test all 9 servers. |
 | `frontend.yml` | `npm install` and `npm run build`. Lint runs but doesn't block yet. |
 
 Because `uv sync --locked` runs against each lockfile, dependency bumps such as Dependabot PRs now get an install check, an import check and a tool-registration check.
