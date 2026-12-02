@@ -139,11 +139,26 @@ Not covered: `chat_context.py`, which nothing calls.
 
 Not covered: `chat_service.process_user_message_stream`, which moves to 3c, and two functions nothing calls: `chat_service.send_message` and `update_chat_with_bot_id`.
 
-**3c: `bedrock_service`**
-- The helper functions first: truncation, token tracking, tool validation, citations and the WAFR fabrication check.
-- Then `send_message_stream` with a scripted `converse_stream` event sequence, including tool-use round trips and throttling retries.
+**3c: `bedrock_service` (done)**
+- **Helpers:**
+  - POC file type priority (UI classification, message text, default, keywords, extension) and POC parameter preparation.
+  - Conversation truncation, per-chat token tracking, the throttling wait animation.
+  - Tool result validation, including the critical WAFR tools, the friendly error messages, fabricated-WAFR-content detection and citation formatting.
+  - `store_document_and_create_reference`.
+- **Request building:** message conversion, system prompt rules, tools, guardrails, native and manual prompt variables, and truncation of long histories.
+- **The streaming loop, against a scripted `converse_stream` fake (`tests/bedrock_fakes.py`):**
+  - Text streaming and token logging.
+  - Throttling retries with the configured delay, and the retry limit. Other API errors.
+  - Tool calls: input assembled from fragments, the result sent back with the matching `toolUseId`, chained tools, and embedded tool errors.
+  - Failed tools stop with a friendly message, and missing MCP is reported.
+  - The 50-cycle limit, and the max-tokens retry and its limit.
+  - Generated documents are stored and referenced, never shown as S3 URLs.
+  - Diagram failures, the built-in stage tool, and service-definition replacement.
 
-**3d: routes**
+Not covered yet: the tool handlers tied to specific MCP servers (WAFR result compression, pricing calculator links, CloudFormation, WAFR report content). They're planned with the MCP servers in phase 4.
+
+**3d: routes, including the chat message flow**
+- `chat_service.process_user_message_stream` through `POST /api/chats/<id>/messages`, with the Bedrock fake. This covers owner and supporting-SA paths, SA copy creation, files saved as documents, and the user and assistant messages stored.
 - Request validation, status codes and response shapes for every blueprint.
 
 ### Phase 4: MCP servers
