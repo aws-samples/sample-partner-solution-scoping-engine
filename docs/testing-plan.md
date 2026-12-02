@@ -64,8 +64,7 @@ Because `uv sync --locked` runs against each lockfile, dependency bumps such as 
 - Replaced the two broken service-validation test files with a suite for the current `validate_aws_services` API.
 - Added the MCP tool-contract check and the three CI workflows.
 
-### Phase 2: Security and access control (in progress)
-Done:
+### Phase 2: Security and access control (done)
 - **Every `/api` route, enumerated from Flask's route table:**
   - Anonymous requests get 401, and users without a SERA role get 403. Only the listed public endpoints are exempt.
   - State-changing routes reject requests without a CSRF token, except the documented exemptions.
@@ -83,13 +82,18 @@ Done:
   - Group mapping works. ALB native-Cognito groups come from the user pool, not the token.
   - Logout clears the ALB and session cookies.
 - `_validate_version_id`.
+- **Uploads**, through `DocumentProcessor.upload_file_objects_to_s3`, which handles files sent with chat messages:
+  - Only allowed extensions are stored, with a case-insensitive check against the configured list. Double extensions and files without an extension are skipped.
+  - Filenames are made safe and can't escape `<chat_id>/uploads/`.
+  - Objects are encrypted and tagged, and their content type comes from the extension.
+  - Files over the Bedrock limits aren't sent to Bedrock.
+  - The `/upload` route rejects requests with no file, an empty filename or a blocked extension.
 
 Each access check was mutation-tested: removing it makes a test fail, unless a second check still blocks the request.
 
-Still to do:
-- `saml_provider`: assertion handling and group mapping.
-- Upload validation: extensions, size and filenames.
-- The acceptance criteria for re-enabling `sow_routes` and `admin_routes`.
+Out of scope for phase 2:
+- **SAML in the app** (`saml_provider.py`): SAML is supported through Cognito, which the ALB and OAuth2 tests cover. The in-app SAML provider isn't tested.
+- **`sow_routes` and `admin_routes`**: both are disabled in `app.py`. `admin_routes` is a stub. `sow_routes` needs its own security review before it's re-enabled, and tests should come with that work.
 
 ### Phase 3: Backend coverage
 - **Config:** `app_config` loading, required keys, and defaults. `PersonaManager` access rules.
