@@ -41,6 +41,7 @@ dev = [
     "pytest-mock>=3.14.0",
     "moto[dynamodb,s3]>=5.0.0",
     "fakeredis>=2.26.0",
+    "pytest-socket>=0.7.0",
     "black>=26.3.1",
     "flake8>=7.0.0",
 ]
@@ -51,7 +52,10 @@ testpaths = ["tests"]
 # (systemd sets PYTHONPATH=backend, app.py adds the repo root), and the code
 # imports modules both ways. Mirror that here.
 pythonpath = ["..", "."]
-addopts = "--strict-markers"
+# --disable-socket: tests must never reach the network. moto and fakeredis
+# run in-process, so an accidental real AWS call fails immediately.
+# Unix sockets stay allowed because asyncio event loops use a local socketpair.
+addopts = "--strict-markers --disable-socket --allow-unix-socket"
 markers = [
     "live: calls real AWS services; never runs in CI (deselect with -m 'not live')",
 ]

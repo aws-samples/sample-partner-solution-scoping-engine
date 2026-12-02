@@ -4,7 +4,7 @@ This document describes how SERA is tested, what exists today, and what is plann
 
 ## Principles
 
-- **Offline by default.** PR tests need no AWS credentials or network access. AWS calls go to [moto](https://docs.getmoto.org/), Redis to fakeredis, and Bedrock and MCP calls to fakes.
+- **Offline by default.** PR tests need no AWS credentials or network access. AWS calls go to [moto](https://docs.getmoto.org/), Redis to fakeredis, and Bedrock and MCP calls to fakes. The backend suite runs with `pytest-socket` (`--disable-socket`), so a test that accidentally reaches a real endpoint fails immediately.
 - **Live tests are opt-in.** Tests that call real AWS are marked `@pytest.mark.live`. CI runs `pytest -m "not live"`.
 - **Bug fixes come with tests.** A change that fixes a bug includes a test that would have caught it. Report security issues through the process in [CONTRIBUTING.md](../CONTRIBUTING.md#security-issue-notifications), not in tests, docs or public issues.
 - **Coverage targets:** 70% overall for the backend, and 90% for `backend/middleware/` and `backend/services/auth_service.py`. Coverage is reported in CI but doesn't block merges until the baseline is in place.
@@ -96,11 +96,43 @@ Out of scope for phase 2:
 - **`sow_routes` and `admin_routes`**: both are disabled in `app.py`. `admin_routes` is a stub. `sow_routes` needs its own security review before it's re-enabled, and tests should come with that work.
 
 ### Phase 3: Backend coverage
-- **Config:** `app_config` loading, required keys, and defaults. `PersonaManager` access rules.
-- **Models, using moto:** `chat`, `chat_variables`, `chat_context`, `sa_review` (including the versioned S3 copy), and `support_relationship`.
-- **Services:** `document_processor`, `message_processor` enhancers, `tool_registry`, `chat_service` (deduplication and variable extraction), `token_usage_logger`, `audit_service`, and `notification_service`.
-- **`bedrock_service`:** the pure helpers first (truncation, token tracking, tool validation, citations, WAFR fabrication check). Then `send_message_stream` with a scripted `converse_stream` event sequence, including tool-use round trips and throttling retries.
-- **Routes:** request validation, status codes and response shapes for every blueprint.
+Split into four PRs.
+
+**3a: config and models (done)**
+- **`app_config`:**
+  - `load_config` with a missing file, invalid JSON or missing required keys.
+  - `config-template.json` contains every required key.
+  - Getter defaults, the run mode, and the extension allowlist.
+- **Personas:**
+  - Every persona is well-formed.
+  - Group restrictions apply.
+  - `/api/personas` lists only active, allowed personas and never returns system prompts.
+- **`User`:** role helpers, names, dict round trip, and support-based access.
+- **`chat`:**
+  - save, get and list, with pagination and non-chat records skipped;
+  - messages, including IDs, structured content and citations;
+  - stage, name, feedback and pricing instructions;
+  - the document lifecycle and review status;
+  - the review queue;
+  - delete, which removes only the chat's own S3 folder and its SA copy;
+  - WAFR metadata.
+- **Support relationships and chat variables:** add, remove and list. Variables merge, and the stage is kept separate.
+- **SA review workflow, against versioned S3:**
+  - The copy is created with its S3 files and rewritten references.
+  - All four end actions, and the valid state transitions between them.
+  - Approved documents, notifications, merge and dismiss.
+
+Not covered: `chat_context.py`, which nothing calls.
+
+**3b: services (next)**
+- `document_processor` (the rest), `message_processor` enhancers, `tool_registry`, `chat_service` (deduplication and variable extraction), `token_usage_logger`, `audit_service` and `notification_service`.
+
+**3c: `bedrock_service`**
+- The helper functions first: truncation, token tracking, tool validation, citations and the WAFR fabrication check.
+- Then `send_message_stream` with a scripted `converse_stream` event sequence, including tool-use round trips and throttling retries.
+
+**3d: routes**
+- Request validation, status codes and response shapes for every blueprint.
 
 ### Phase 4: MCP servers
 - Logic tests per server:
