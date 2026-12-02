@@ -33,6 +33,10 @@ npm ci
 npm test                           # all tests, once
 npm run test:watch                 # rerun on change
 npm run coverage                   # with coverage
+
+# End-to-end (from frontend/, after `uv sync --group dev` in backend/)
+npx playwright install chromium    # once
+npm run e2e                        # starts both servers, runs the browser journeys
 ```
 
 ```bash
@@ -69,6 +73,19 @@ Frontend tests use [Vitest](https://vitest.dev/) with jsdom, [React Testing Libr
 
 Cloudscape components with portals, such as `Select`, are driven with `@cloudscape-design/components/test-utils/dom`.
 
+## End-to-end test setup
+
+`npm run e2e` (in `frontend/`) runs the Playwright journeys in `frontend/e2e/`. Playwright starts two servers on the local development ports:
+
+- **Backend, `backend/tests/e2e_server.py` on port 5001:** the real Flask app with moto (versioned bucket, as in production), fakeredis and the test config from `conftest.py`. Three test-only parts sit around it:
+  - a scripted model in place of Bedrock. By default it echoes the user's message;
+  - a fake ALB that turns the `e2e_user` cookie into the `x-amzn-oidc-data` header, as the ALB does after Cognito sign-in;
+  - a control API under `/__e2e__/` for model scripts, the requests the model received, support relationships, and reading objects from the bucket.
+  CloudFront signing uses a throwaway key and the domain `cdn.e2e.test`.
+- **Frontend on port 7001:** the production build served by `vite preview`, with `/api` proxied to the backend.
+
+`frontend/e2e/fixtures.js` aborts every browser request that isn't to localhost, and answers presigned S3 and CloudFront URLs from the moto bucket. Each test uses its own users, so tests don't share chats. Model scripts are keyed by a phrase in the user's message.
+
 ## CI
 
 All workflows live in `.github/workflows/`. They run on PRs and pushes to `main` when their paths change, use read-only permissions, and pin actions by commit SHA. A new push to a PR cancels that PR's older run; runs on `main` always finish.
@@ -77,6 +94,7 @@ All workflows live in `.github/workflows/`. They run on PRs and pushes to `main`
 |----------|--------------|
 | `backend.yml` | `uv sync --locked`, then pytest with a coverage report |
 | `mcp-servers.yml` | `uv sync --locked`, the tool-contract check, and pytest when a `tests/` folder exists. Runs only for servers whose files changed; changes to shared files (`mcp_servers/scripts/`, `tool_contract.json`, `backend/config/`, the workflow itself) or a manual run test all 9 servers. |
+| `e2e.yml` | The Playwright journeys in Chromium, with the backend harness and the production frontend build. Runs when `frontend/` or `backend/` changes. Uploads the Playwright report when a test fails. |
 | `infra.yml` | `cloudformation/checks/check_infra.py`: the manifest, parameter and export checks, cfn-lint, and shellcheck. Runs when `cloudformation/` or any `.sh` file changes. |
 | `frontend.yml` | `npm ci`, the Vitest suite, and `npm run build`. Also runs when `backend/config/config-template.json` changes, because the tests use its classification rules. Lint runs but doesn't block yet. |
 
@@ -234,5 +252,10 @@ Not covered yet: the large pages (`ChatPage`, `HomePage`, `AllChatsPage`, the re
 The script prints notes for templates that aren't in the manifest (`10-cognito.yaml`, `11-load-balancer.yaml`) and for `parameters.json` keys no stack uses.
 
 ### Phase 7: End-to-end and live
-- Playwright journeys against a local stack with a fake LLM: sign in, chat and stream a reply, upload and classify a file, request and approve an SA review, and download a document.
-- A nightly, manual `live` suite that runs golden conversations against real Bedrock and checks tool choice per stage and the output structure.
+**Browser journeys (done):** Playwright in Chromium against the local stack described in [End-to-end test setup](#end-to-end-test-setup):
+- **Sign in:** an anonymous visitor is sent to sign in; a seller sees the home page; a user without a SERA role is refused.
+- **Chat:** start a chat, stream a reply, and find it again after a reload; the stage indicator follows the model.
+- **Upload:** an attached file is stored, sent to the model, listed under Documents, and downloads through a signed CloudFront URL; POC funding files the rules are unsure about open the classification dialog, and the backend receives the user's choice.
+- **SA review:** a seller requests a review, the SA takes it from the queue and approves it as-is, and the seller sees the result and downloads the approved documents as a ZIP.
+
+Not planned yet: a nightly or manual `live` suite that runs golden conversations against real Bedrock and checks tool choice per stage and the output structure. It needs an AWS account with model access and credentials for CI.
