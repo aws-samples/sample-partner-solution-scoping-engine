@@ -64,13 +64,36 @@ Because `uv sync --locked` runs against each lockfile, dependency bumps such as 
 - Replaced the two broken service-validation test files with a suite for the current `validate_aws_services` API.
 - Added the MCP tool-contract check and the three CI workflows.
 
-### Phase 2: Security and access control
-- Ownership checks on every chat, file, document and SA review route: user A must not reach user B's data, and SAs only reach sellers they support (`support_relationship`).
-- `file_routes._validate_version_id`, signed URL scoping, and upload validation (extensions, size, filenames).
-- `nova_act_routes._localhost_or_login_required`, including attempts to spoof it with `X-Forwarded-For`.
-- `oauth2_provider` and `saml_provider`: callback handling, rejection of bad, expired or wrong-audience tokens, and group mapping.
-- CSRF on every state-changing endpoint, with the documented exemptions only.
-- The acceptance criteria for re-enabling `sow_routes` and `admin_routes`.
+### Phase 2: Security and access control (done)
+- **Every `/api` route, enumerated from Flask's route table:**
+  - Anonymous requests get 401, and users without a SERA role get 403. Only the listed public endpoints are exempt.
+  - State-changing routes reject requests without a CSRF token, except the documented exemptions.
+  - Valid tokens are accepted, and tokens from another session are rejected.
+- **Chat-scoped routes** (chat, documents, files and signed URLs, diagram code, SA review, Nova Act):
+  - A seller with no relationship to the chat, and an SA who doesn't support its owner, are refused.
+  - Refused writes leave the DynamoDB table byte-for-byte unchanged.
+  - The owner and a supporting SA are allowed where the design says so.
+- **SA review workflow:** only a supporting SA can start a review, and only the reviewing SA can act on its copy.
+- **Support relationships:** sellers can only add or remove supporters on their own account. Member IDs and roles are validated.
+- **Nova Act:** the localhost exemption can't be triggered with `X-Forwarded-For` or `X-Real-IP`. Job status needs access to the chat.
+- **Login flow:**
+  - `return_to` never redirects off-site (12 known payloads).
+  - OAuth2 `state` is required, must match, expires after 10 minutes and is single-use.
+  - Group mapping works. ALB native-Cognito groups come from the user pool, not the token.
+  - Logout clears the ALB and session cookies.
+- `_validate_version_id`.
+- **Uploads**, through `DocumentProcessor.upload_file_objects_to_s3`, which handles files sent with chat messages:
+  - Only allowed extensions are stored, with a case-insensitive check against the configured list. Double extensions and files without an extension are skipped.
+  - Filenames are made safe and can't escape `<chat_id>/uploads/`.
+  - Objects are encrypted and tagged, and their content type comes from the extension.
+  - Files over the Bedrock limits aren't sent to Bedrock.
+  - The `/upload` route rejects requests with no file, an empty filename or a blocked extension.
+
+Each access check was mutation-tested: removing it makes a test fail, unless a second check still blocks the request.
+
+Out of scope for phase 2:
+- **SAML in the app** (`saml_provider.py`): SAML is supported through Cognito, which the ALB and OAuth2 tests cover. The in-app SAML provider isn't tested.
+- **`sow_routes` and `admin_routes`**: both are disabled in `app.py`. `admin_routes` is a stub. `sow_routes` needs its own security review before it's re-enabled, and tests should come with that work.
 
 ### Phase 3: Backend coverage
 - **Config:** `app_config` loading, required keys, and defaults. `PersonaManager` access rules.
