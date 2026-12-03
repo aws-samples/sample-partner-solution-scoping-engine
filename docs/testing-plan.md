@@ -211,7 +211,7 @@ Not covered yet: the tool handlers tied to specific MCP servers (WAFR result com
 
 Not covered: `sow_routes` and `admin_routes` (out of scope, see phase 2).
 
-### Phase 4: MCP servers
+### Phase 4: MCP servers (done)
 Split into several PRs, one or two servers each. The tests call each server's own code the way the tool does, with moto for S3 and DynamoDB, botocore stubs for other AWS APIs, and no network (`pytest-socket`). Each server's `uv.lock` was regenerated with the test dependencies added to its dev group.
 
 **4a: diagram, CloudFormation generation, cost analysis (done)**
@@ -249,7 +249,9 @@ Split into several PRs, one or two servers each. The tests call each server's ow
 - The report tool against moto S3, with the stored DOCX read back.
 - The Well-Architected API client is replaced in these tests, because it retries for many seconds when the network is blocked.
 
-Still to come: the backend's MCP client and manager against a real server over stdio, and the tool handlers deferred from phase 3c.
+**4f: backend side of MCP (done)**
+- The MCP client and server manager run against a small fake MCP server over stdio (`backend/tests/fake_mcp_server.py`): tool listing and mapping, the Bedrock tool format, calls and errors, `${}` expansion in server env, a server that prints to stdout, a server that fails to start, chat ID injection and metadata for the document tools.
+- The tool result handlers in the streaming loop (deferred from phase 3c): compression of the three WAFR results, pricing instructions and the pricing link call, SOW storage, CloudFormation file results and the WAFR report content call.
 
 ### Phase 5: Frontend (done)
 - Vitest, React Testing Library and MSW, and a `package-lock.json` generated on Linux. CI uses `npm ci`.
