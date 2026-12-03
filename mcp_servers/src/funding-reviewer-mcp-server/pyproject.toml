@@ -111,10 +111,14 @@ testpaths = ["tests"]
 python_files = ["test_*.py", "*_test.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]
+asyncio_mode = "auto"
 addopts = [
     "--strict-markers",
     "--strict-config",
-    "--cov=awslabs.poc_funding_reviewer_mcp_server",
+    "--cov=awslabs.funding_reviewer_mcp_server",
+    # Tests must never reach the network; moto runs in-process.
+    "--disable-socket",
+    "--allow-unix-socket",
     "--cov-report=term-missing",
     "--cov-report=html",
     "--cov-report=xml",
@@ -126,7 +130,7 @@ markers = [
 ]
 
 [tool.coverage.run]
-source = ["awslabs/poc_funding_reviewer_mcp_server"]
+source = ["awslabs/funding_reviewer_mcp_server"]
 omit = [
     "*/tests/*",
     "*/test_*",
@@ -149,9 +153,11 @@ exclude_lines = [
 
 [dependency-groups]
 dev = [
+    "moto[s3]>=5.0.0",
     "psutil>=7.0.0",
     "pytest>=8.4.1",
     "pytest-asyncio>=1.1.0",
     "pytest-cov>=6.2.1",
+    "pytest-socket>=0.7.0",
     "requests>=2.31.0",
 ]

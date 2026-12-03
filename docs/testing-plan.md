@@ -211,17 +211,47 @@ Not covered yet: the tool handlers tied to specific MCP servers (WAFR result com
 
 Not covered: `sow_routes` and `admin_routes` (out of scope, see phase 2).
 
-### Phase 4: MCP servers (deferred)
-- Logic tests per server:
-  - SOW cost and model totals, and template rendering.
-  - Funding eligibility and ISV/SPI detection.
-  - Pricing service lookup.
-  - The Terraform and CDK analyzers.
-  - WAFR data processing and risk scoring.
-  - The diagram code scanner.
-  - CloudFormation validation.
-- Document generation (SOW and WAFR DOCX/PDF), with structural checks on headings and tables and odd-HTML inputs.
-- `MCPClient` and `MCPServerManager` against one or two real servers over stdio: connecting, tool mapping, cleanup timers, and crash recovery.
+### Phase 4: MCP servers (done)
+Split into several PRs, one or two servers each. The tests call each server's own code the way the tool does, with moto for S3 and DynamoDB, botocore stubs for other AWS APIs, and no network (`pytest-socket`). Each server's `uv.lock` was regenerated with the test dependencies added to its dev group.
+
+**4a: diagram, CloudFormation generation, cost analysis (done)**
+- **Diagram:**
+  - The code scanner: syntax errors with line numbers, each dangerous-call pattern, bandit findings and metrics.
+  - `generate_diagram`: rendering with real Graphviz, one output file named `diagram.png`, a `filename=` inside the code can't redirect the output, unknown icons, timeouts, and the S3 upload with versioning and metadata.
+  - The S3 helpers, the examples, the icon catalog and the request model.
+  - CI installs Graphviz for this server only.
+- **CloudFormation generation:**
+  - The validator against a stubbed CloudFormation API: error codes, the suggestions for each known error message, summary and cost estimate.
+  - The tools: input checks, the first error is returned and nothing is stored, valid templates go to S3 with metadata, list, download of a version, and the workflow instructions.
+- **Cost analysis:**
+  - Cost parsing and the totals table, base cost strategies, the 12-month projections, the markdown and CSV reports, the report stored in S3, and the report built from a scraped pricing page.
+  - The Terraform and CDK analyzers on small projects on disk, the pricing helpers, and the pricing report S3 functions.
+  - The tool wrappers and the Price List API error path.
+
+**4b: SOW generator (done)**
+- The models and `calculate_sow_costs`: hours, labor and additional costs, custom and configured rates.
+- Template rendering for the standard migration and modernization templates (escaping, filters, appendices), the DOCX generator read back with python-docx (title, headings, tables, margins, the diagram image), and the PDF generator.
+- `generate_sow_document` end to end against moto S3 and DynamoDB: every validation error, the stored DOCX, HTML and metadata, costs from the shipped `SOW_CONFIG`, appendices from existing chat documents, new versions, the metadata saved on the chat, and `read_sow_document` and `modify_sow_document`.
+
+**4c: funding wizard and funding reviewer (done)**
+- **Funding wizard:** ISV and SPI detection, the required-answer checks and the ISV clarification flow in `get_funding_eligibility`, and the generate, read and edit tools against moto S3 (key, metadata, versions, one document per chat).
+- **Funding reviewer:** file types from content and extension, size and type validation, configuration parsing and validation, the Bedrock request content (documents, images, CSV, safe file names), response parsing and the narrative, retries against a scripted Bedrock, the URL analysis tool against moto S3 (metadata names are normalized, missing fields are passed on, a launched opportunity is flagged), the S3 manager and the health check.
+- A stale `pytest.ini` in the funding reviewer server, which stopped pytest from reading `pyproject.toml`, was removed.
+
+**4d: pricing calculator and service validation (done)**
+- **Pricing calculator:** the service lookup against the shipped definitions (and small fake ones), the instruction generator against a scripted Bedrock (generation, validation, fallbacks and errors), the name replacement for the calculator page, and the tools.
+- **Service validation:** the documentation search and read tools and the alternatives search, with the HTTP layer replaced by `httpx.MockTransport` (URL checks, truncation and offsets, HTTP and connection errors).
+
+**4e: WAFR server (done)**
+- The aggregation tool: the overall score, risk thresholds, score scale handling, the capability matrix, top recommendations, the accepted input forms and the errors for missing or malformed pillars.
+- The pillar assessment against the real capability mapper and scorer (more security services give a higher score, risk levels, at most five recommendations, caching, cleaning of service names).
+- Document analysis with a fake analysis engine (type detection, auto-fetch for a chat, graceful degradation) and the infrastructure-as-code evidence extractor for CloudFormation and Terraform.
+- The report tool against moto S3, with the stored DOCX read back.
+- The Well-Architected API client is replaced in these tests, because it retries for many seconds when the network is blocked.
+
+**4f: backend side of MCP (done)**
+- The MCP client and server manager run against a small fake MCP server over stdio (`backend/tests/fake_mcp_server.py`): tool listing and mapping, the Bedrock tool format, calls and errors, `${}` expansion in server env, a server that prints to stdout, a server that fails to start, chat ID injection and metadata for the document tools.
+- The tool result handlers in the streaming loop (deferred from phase 3c): compression of the three WAFR results, pricing instructions and the pricing link call, SOW storage, CloudFormation file results and the WAFR report content call.
 
 ### Phase 5: Frontend (done)
 - Vitest, React Testing Library and MSW, and a `package-lock.json` generated on Linux. CI uses `npm ci`.

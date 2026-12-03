@@ -50,6 +50,8 @@ dev = [
     "pyright>=1.1.398",
     "pytest>=8.0.0",
     "pytest-cov>=4.1.0",
+    "moto[dynamodb,s3]>=5.0.0",
+    "pytest-socket>=0.7.0",
 ]
 
 [build-system]
@@ -111,7 +113,9 @@ update_changelog_on_bump = true
 packages = ["awslabs"]
 
 [tool.pytest.ini_options]
-addopts = "--cov=awslabs.cost_analysis_mcp_server --cov-report=term-missing"
+# --disable-socket: tests must never reach the network; moto runs in-process.
+addopts = "--cov=awslabs.cost_analysis_mcp_server --cov-report=term-missing --disable-socket --allow-unix-socket"
+asyncio_mode = "auto"
 testpaths = ["tests"]
 python_files = ["test_*.py"]
 python_classes = ["Test*"]
