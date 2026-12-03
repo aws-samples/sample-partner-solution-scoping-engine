@@ -238,7 +238,11 @@ Split into several PRs, one or two servers each. The tests call each server's ow
 - **Funding reviewer:** file types from content and extension, size and type validation, configuration parsing and validation, the Bedrock request content (documents, images, CSV, safe file names), response parsing and the narrative, retries against a scripted Bedrock, the URL analysis tool against moto S3 (metadata names are normalized, missing fields are passed on, a launched opportunity is flagged), the S3 manager and the health check.
 - A stale `pytest.ini` in the funding reviewer server, which stopped pytest from reading `pyproject.toml`, was removed.
 
-Still to come: pricing calculator, WAFR server, the service validation server's remaining gaps, and the backend's MCP client and manager against a real server over stdio.
+**4d: pricing calculator and service validation (done)**
+- **Pricing calculator:** the service lookup against the shipped definitions (and small fake ones), the instruction generator against a scripted Bedrock (generation, validation, fallbacks and errors), the name replacement for the calculator page, and the tools.
+- **Service validation:** the documentation search and read tools and the alternatives search, with the HTTP layer replaced by `httpx.MockTransport` (URL checks, truncation and offsets, HTTP and connection errors).
+
+Still to come: WAFR server, the service validation server's remaining gaps, and the backend's MCP client and manager against a real server over stdio.
 
 ### Phase 5: Frontend (done)
 - Vitest, React Testing Library and MSW, and a `package-lock.json` generated on Linux. CI uses `npm ci`.
