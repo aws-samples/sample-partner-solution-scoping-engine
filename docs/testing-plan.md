@@ -228,7 +228,12 @@ Split into several PRs, one or two servers each. The tests call each server's ow
   - The Terraform and CDK analyzers on small projects on disk, the pricing helpers, and the pricing report S3 functions.
   - The tool wrappers and the Price List API error path.
 
-Still to come: the SOW generator, funding wizard, funding reviewer, pricing calculator, WAFR server, the service validation server's remaining gaps, and the backend's MCP client and manager against a real server over stdio.
+**4b: SOW generator (done)**
+- The models and `calculate_sow_costs`: hours, labor and additional costs, custom and configured rates.
+- Template rendering for the standard migration and modernization templates (escaping, filters, appendices), the DOCX generator read back with python-docx (title, headings, tables, margins, the diagram image), and the PDF generator.
+- `generate_sow_document` end to end against moto S3 and DynamoDB: every validation error, the stored DOCX, HTML and metadata, costs from the shipped `SOW_CONFIG`, appendices from existing chat documents, new versions, the metadata saved on the chat, and `read_sow_document` and `modify_sow_document`.
+
+Still to come: funding wizard, funding reviewer, pricing calculator, WAFR server, the service validation server's remaining gaps, and the backend's MCP client and manager against a real server over stdio.
 
 ### Phase 5: Frontend (done)
 - Vitest, React Testing Library and MSW, and a `package-lock.json` generated on Linux. CI uses `npm ci`.
