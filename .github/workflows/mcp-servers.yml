@@ -97,6 +97,11 @@ jobs:
           enable-cache: true
           cache-dependency-glob: mcp_servers/src/${{ matrix.server }}/uv.lock
 
+      # The diagram server renders PNGs with Graphviz; its tests need the `dot` command.
+      - name: Install Graphviz
+        if: matrix.server == 'aws-diagram-mcp-server'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq graphviz
+
       - name: Install dependencies
         run: uv sync --locked --all-groups --all-extras
 

@@ -211,17 +211,24 @@ Not covered yet: the tool handlers tied to specific MCP servers (WAFR result com
 
 Not covered: `sow_routes` and `admin_routes` (out of scope, see phase 2).
 
-### Phase 4: MCP servers (deferred)
-- Logic tests per server:
-  - SOW cost and model totals, and template rendering.
-  - Funding eligibility and ISV/SPI detection.
-  - Pricing service lookup.
-  - The Terraform and CDK analyzers.
-  - WAFR data processing and risk scoring.
-  - The diagram code scanner.
-  - CloudFormation validation.
-- Document generation (SOW and WAFR DOCX/PDF), with structural checks on headings and tables and odd-HTML inputs.
-- `MCPClient` and `MCPServerManager` against one or two real servers over stdio: connecting, tool mapping, cleanup timers, and crash recovery.
+### Phase 4: MCP servers
+Split into several PRs, one or two servers each. The tests call each server's own code the way the tool does, with moto for S3 and DynamoDB, botocore stubs for other AWS APIs, and no network (`pytest-socket`). Each server's `uv.lock` was regenerated with the test dependencies added to its dev group.
+
+**4a: diagram, CloudFormation generation, cost analysis (done)**
+- **Diagram:**
+  - The code scanner: syntax errors with line numbers, each dangerous-call pattern, bandit findings and metrics.
+  - `generate_diagram`: rendering with real Graphviz, one output file named `diagram.png`, a `filename=` inside the code can't redirect the output, unknown icons, timeouts, and the S3 upload with versioning and metadata.
+  - The S3 helpers, the examples, the icon catalog and the request model.
+  - CI installs Graphviz for this server only.
+- **CloudFormation generation:**
+  - The validator against a stubbed CloudFormation API: error codes, the suggestions for each known error message, summary and cost estimate.
+  - The tools: input checks, the first error is returned and nothing is stored, valid templates go to S3 with metadata, list, download of a version, and the workflow instructions.
+- **Cost analysis:**
+  - Cost parsing and the totals table, base cost strategies, the 12-month projections, the markdown and CSV reports, the report stored in S3, and the report built from a scraped pricing page.
+  - The Terraform and CDK analyzers on small projects on disk, the pricing helpers, and the pricing report S3 functions.
+  - The tool wrappers and the Price List API error path.
+
+Still to come: the SOW generator, funding wizard, funding reviewer, pricing calculator, WAFR server, the service validation server's remaining gaps, and the backend's MCP client and manager against a real server over stdio.
 
 ### Phase 5: Frontend (done)
 - Vitest, React Testing Library and MSW, and a `package-lock.json` generated on Linux. CI uses `npm ci`.
