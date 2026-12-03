@@ -242,7 +242,14 @@ Split into several PRs, one or two servers each. The tests call each server's ow
 - **Pricing calculator:** the service lookup against the shipped definitions (and small fake ones), the instruction generator against a scripted Bedrock (generation, validation, fallbacks and errors), the name replacement for the calculator page, and the tools.
 - **Service validation:** the documentation search and read tools and the alternatives search, with the HTTP layer replaced by `httpx.MockTransport` (URL checks, truncation and offsets, HTTP and connection errors).
 
-Still to come: WAFR server, the service validation server's remaining gaps, and the backend's MCP client and manager against a real server over stdio.
+**4e: WAFR server (done)**
+- The aggregation tool: the overall score, risk thresholds, score scale handling, the capability matrix, top recommendations, the accepted input forms and the errors for missing or malformed pillars.
+- The pillar assessment against the real capability mapper and scorer (more security services give a higher score, risk levels, at most five recommendations, caching, cleaning of service names).
+- Document analysis with a fake analysis engine (type detection, auto-fetch for a chat, graceful degradation) and the infrastructure-as-code evidence extractor for CloudFormation and Terraform.
+- The report tool against moto S3, with the stored DOCX read back.
+- The Well-Architected API client is replaced in these tests, because it retries for many seconds when the network is blocked.
+
+Still to come: the backend's MCP client and manager against a real server over stdio, and the tool handlers deferred from phase 3c.
 
 ### Phase 5: Frontend (done)
 - Vitest, React Testing Library and MSW, and a `package-lock.json` generated on Linux. CI uses `npm ci`.
