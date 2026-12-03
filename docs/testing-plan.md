@@ -233,7 +233,12 @@ Split into several PRs, one or two servers each. The tests call each server's ow
 - Template rendering for the standard migration and modernization templates (escaping, filters, appendices), the DOCX generator read back with python-docx (title, headings, tables, margins, the diagram image), and the PDF generator.
 - `generate_sow_document` end to end against moto S3 and DynamoDB: every validation error, the stored DOCX, HTML and metadata, costs from the shipped `SOW_CONFIG`, appendices from existing chat documents, new versions, the metadata saved on the chat, and `read_sow_document` and `modify_sow_document`.
 
-Still to come: funding wizard, funding reviewer, pricing calculator, WAFR server, the service validation server's remaining gaps, and the backend's MCP client and manager against a real server over stdio.
+**4c: funding wizard and funding reviewer (done)**
+- **Funding wizard:** ISV and SPI detection, the required-answer checks and the ISV clarification flow in `get_funding_eligibility`, and the generate, read and edit tools against moto S3 (key, metadata, versions, one document per chat).
+- **Funding reviewer:** file types from content and extension, size and type validation, configuration parsing and validation, the Bedrock request content (documents, images, CSV, safe file names), response parsing and the narrative, retries against a scripted Bedrock, the URL analysis tool against moto S3 (metadata names are normalized, missing fields are passed on, a launched opportunity is flagged), the S3 manager and the health check.
+- A stale `pytest.ini` in the funding reviewer server, which stopped pytest from reading `pyproject.toml`, was removed.
+
+Still to come: pricing calculator, WAFR server, the service validation server's remaining gaps, and the backend's MCP client and manager against a real server over stdio.
 
 ### Phase 5: Frontend (done)
 - Vitest, React Testing Library and MSW, and a `package-lock.json` generated on Linux. CI uses `npm ci`.
