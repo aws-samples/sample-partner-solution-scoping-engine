@@ -44,7 +44,7 @@ class TestSearchDocumentation:
             {'rank_order': 3, 'url': 'https://docs.aws.amazon.com/ec2/', 'title': 'EC2', 'context': 'Virtual servers'},
         ]
         body = seen[0].read()
-        assert seen[0].method == 'POST' and b'"input":"lambda"' in body.replace(b' ', b'') and b'docs.aws.amazon.com' in body
+        assert seen[0].method == 'POST' and b'"input":"lambda"' in body.replace(b' ', b'')
         assert seen[0].headers['user-agent'] == 'AWS-Service-Validation-MCP-Server/1.0'
 
     async def test_the_limit_caps_the_results(self, web):

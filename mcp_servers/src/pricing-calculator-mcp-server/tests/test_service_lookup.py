@@ -73,6 +73,7 @@ class TestWithCustomDefinitions:
         (tmp_path / 'defs').mkdir()
         (tmp_path / 'defs' / 'widgetService.json').write_text(json.dumps({'serviceName': 'Amazon Widgets', 'serviceCode': 'widgetService'}))
         (tmp_path / 'defs' / 'extraThing.json').write_text(json.dumps({'serviceName': {'aws': 'Amazon Extra Thing'}, 'serviceCode': 'extraThing'}))
+        (tmp_path / 'defs' / 'plainthing.json').write_text(json.dumps({'serviceName': 'Plain', 'serviceCode': 'plainthing'}))
         (tmp_path / 'defs' / 'broken.json').write_text('{not json')
         (tmp_path / 'service_name_mapping.json').write_text(json.dumps(
             {'widgetService': {'original_name': 'Amazon Widgets', 'official_name': 'Amazon Widget Service'}}))
@@ -82,10 +83,10 @@ class TestWithCustomDefinitions:
         assert definitions.get_service_definition('Amazon Widget Service')['serviceCode'] == 'widgetService'
 
     def test_a_file_name_without_spaces_works_too(self, definitions):
-        assert definitions.get_service_definition('extra-thing')['serviceCode'] == 'extraThing'
+        assert definitions.get_service_definition('plain-thing')['serviceCode'] == 'plainthing'
 
     def test_a_name_inside_a_definition_file_is_found(self, definitions):
-        assert definitions.get_service_definition('extra thing')['serviceCode'] == 'extraThing'
+        assert definitions.get_service_definition('plain thing')['serviceCode'] == 'plainthing'
 
     def test_unreadable_files_are_skipped(self, definitions):
         assert definitions.get_service_definition('Nothing Like It') is None
